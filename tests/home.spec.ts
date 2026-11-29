@@ -5,6 +5,7 @@ test("home actions, keyboard forms and icons work with corrupt storage and small
   await page.addInitScript(() => { localStorage.setItem("read-together:rooms", "broken JSON"); localStorage.setItem("read-together:room", "BAD"); localStorage.setItem("read-together:demo", "bad"); });
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Try demo", exact: true })).toBeEnabled();
+  await expect(page.getByRole("figure", { name: "Annotated excerpt from the demo book" })).toBeVisible();
   await expect(page.getByLabel("Email", { exact: true })).toBeHidden();
   await page.getByRole("button", { name: "Have an invitation?", exact: true }).click();
   await expect(page.getByLabel("Room code or invitation link")).toBeFocused();
@@ -46,6 +47,7 @@ test("validated legacy history offers explicit continue without admitting on the
   await page.route("**/api/rooms/library", route => route.fulfill({ json: { rooms: [{ code: "ABCDEF123456", title: "Legacy room", seat: 1, createdAt: "2026-01-01T00:00:00Z", section: "", lastOpenedAt: null, archivedAt: null, linked: false }], unavailable: [] } }));
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Continue reading", exact: true })).toBeVisible();
+  await expect(page.getByRole("figure", { name: "Annotated excerpt from the demo book", includeHidden: true })).toBeHidden();
   expect(admissions).toBe(0);
   await page.route("**/api/rooms/ABCDEF123456", route => route.fulfill({ status: 404, json: { error: "Room not found. Check the code." } }));
   await page.getByRole("button", { name: "Continue reading", exact: true }).click();
