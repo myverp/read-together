@@ -53,6 +53,11 @@ export default function RoomLibrary({ onOpenRoom, disabled = false }: { onOpenRo
         for (const room of page.rooms) entries.set(room.code, { ...room, available: true });
       }
       for (const room of linked) entries.set(room.code, { ...room, available: true });
+      // Removing a cached Continue card can move the upload button between
+      // pointerdown and click on a narrow screen. Let the native press finish.
+      while (!controller.signal.aborted && document.querySelector(".home-rail button:active")) {
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      }
       if (controller.signal.aborted) return;
       const next = [...entries.values()].map(room => {
         const localSection = room.linked === false ? readPosition(localStorage, `read-together:${room.code}:${room.seat}`).section : "";

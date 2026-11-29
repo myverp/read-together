@@ -118,3 +118,31 @@ test("desktop library leads the action rail and reflows without losing account o
     await desktopPage.screenshot({ path: testInfo.outputPath("library-home-desktop-pointer.png"), fullPage: true });
   } finally { await desktop.close(); }
 });
+
+test("validating a saved room does not interrupt a press on the upload form", async ({ page }) => {
+  const code = "ABCDEF123456";
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.addInitScript(code => localStorage.setItem("read-together:rooms", JSON.stringify([{ code, seat: 1, title: "Earlier book" }])), code);
+  let finishValidation!: () => void;
+  const pending = new Promise<void>(resolve => { finishValidation = resolve; });
+  await page.route("**/api/rooms/library", async route => {
+    await pending;
+    await route.fulfill({ json: { rooms: [], unavailable: [code] } });
+  });
+  await page.goto("/");
+  await expect(page.locator(".continue-panel")).toBeVisible();
+  await page.getByLabel("Choose an EPUB").setInputFiles({ name: "empty.epub", mimeType: "application/epub+zip", buffer: Buffer.alloc(0) });
+  const submit = page.getByRole("button", { name: "Upload & create room" });
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await submit.evaluate(button => button.scrollIntoView({ block: "center" }));
+  const box = (await submit.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  const validated = page.waitForResponse("**/api/rooms/library");
+  finishValidation();
+  await (await validated).finished();
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await page.mouse.up();
+  await expect(page.getByRole("alert").filter({ hasText: "Choose an EPUB file up to 25 MB." })).toBeVisible({ timeout: 3000 });
+  await expect(page.getByText("Unavailable for this reader.", { exact: false })).toBeVisible();
+});
