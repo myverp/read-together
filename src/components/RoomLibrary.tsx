@@ -53,6 +53,11 @@ export default function RoomLibrary({ onOpenRoom, disabled = false }: { onOpenRo
         for (const room of page.rooms) entries.set(room.code, { ...room, available: true });
       }
       for (const room of linked) entries.set(room.code, { ...room, available: true });
+      // Removing a cached Continue card can move the upload button between
+      // pointerdown and click on a narrow screen. Let the native press finish.
+      while (!controller.signal.aborted && document.querySelector(".home-rail button:active")) {
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      }
       if (controller.signal.aborted) return;
       const next = [...entries.values()].map(room => {
         const localSection = room.linked === false ? readPosition(localStorage, `read-together:${room.code}:${room.seat}`).section : "";
@@ -122,7 +127,7 @@ export default function RoomLibrary({ onOpenRoom, disabled = false }: { onOpenRo
         requestAnimationFrame(() => (tab === "active" ? activeTab : archiveTab).current?.focus());
       }} />}
     {recent && <section className="panel continue-panel"><div><p className="continue-label">Continue reading</p><h2>{recent.title}</h2>{(recentSection || recent.linked === null) && <p className="muted" aria-hidden={!recentSection || undefined}>{recentSection || "\u00a0"}</p>}</div><button disabled={disabled} onClick={() => void onOpenRoom(recent.code)}>Continue reading</button></section>}
-    <section className="panel room-library" aria-labelledby="room-library-title"><div className="room-library-heading"><h2 id="room-library-title">My rooms</h2>
+    <section className="panel room-library" data-populated={rooms.length > 0 || undefined} aria-labelledby="room-library-title"><div className="room-library-heading"><h2 id="room-library-title">My rooms</h2>
       <div className="room-library-tabs" role="group" aria-label="Room list">
         <button ref={activeTab} className="secondary" aria-pressed={tab === "active"} onClick={() => { setTab("active"); setActionError(null); }}>Active</button>
         <button ref={archiveTab} className="secondary" aria-pressed={tab === "archive"} onClick={() => { setTab("archive"); setActionError(null); }}>Archive</button>

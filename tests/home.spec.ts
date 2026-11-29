@@ -5,6 +5,7 @@ test("home actions, keyboard forms and icons work with corrupt storage and small
   await page.addInitScript(() => { localStorage.setItem("read-together:rooms", "broken JSON"); localStorage.setItem("read-together:room", "BAD"); localStorage.setItem("read-together:demo", "bad"); });
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Try demo", exact: true })).toBeEnabled();
+  await expect(page.getByRole("figure", { name: "Annotated excerpt from the demo book" })).toBeVisible();
   await expect(page.getByLabel("Email", { exact: true })).toBeHidden();
   await page.getByRole("button", { name: "Have an invitation?", exact: true }).click();
   await expect(page.getByLabel("Room code or invitation link")).toBeFocused();
@@ -46,6 +47,7 @@ test("validated legacy history offers explicit continue without admitting on the
   await page.route("**/api/rooms/library", route => route.fulfill({ json: { rooms: [{ code: "ABCDEF123456", title: "Legacy room", seat: 1, createdAt: "2026-01-01T00:00:00Z", section: "", lastOpenedAt: null, archivedAt: null, linked: false }], unavailable: [] } }));
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Continue reading", exact: true })).toBeVisible();
+  await expect(page.getByRole("figure", { name: "Annotated excerpt from the demo book", includeHidden: true })).toBeHidden();
   expect(admissions).toBe(0);
   await page.route("**/api/rooms/ABCDEF123456", route => route.fulfill({ status: 404, json: { error: "Room not found. Check the code." } }));
   await page.getByRole("button", { name: "Continue reading", exact: true }).click();
@@ -115,4 +117,32 @@ test("desktop library leads the action rail and reflows without losing account o
     await expect(desktopPage.getByRole("button", { name: "Sign in", exact: true })).toBeFocused();
     await desktopPage.screenshot({ path: testInfo.outputPath("library-home-desktop-pointer.png"), fullPage: true });
   } finally { await desktop.close(); }
+});
+
+test("validating a saved room does not interrupt a press on the upload form", async ({ page }) => {
+  const code = "ABCDEF123456";
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.addInitScript(code => localStorage.setItem("read-together:rooms", JSON.stringify([{ code, seat: 1, title: "Earlier book" }])), code);
+  let finishValidation!: () => void;
+  const pending = new Promise<void>(resolve => { finishValidation = resolve; });
+  await page.route("**/api/rooms/library", async route => {
+    await pending;
+    await route.fulfill({ json: { rooms: [], unavailable: [code] } });
+  });
+  await page.goto("/");
+  await expect(page.locator(".continue-panel")).toBeVisible();
+  await page.getByLabel("Choose an EPUB").setInputFiles({ name: "empty.epub", mimeType: "application/epub+zip", buffer: Buffer.alloc(0) });
+  const submit = page.getByRole("button", { name: "Upload & create room" });
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await submit.evaluate(button => button.scrollIntoView({ block: "center" }));
+  const box = (await submit.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  const validated = page.waitForResponse("**/api/rooms/library");
+  finishValidation();
+  await (await validated).finished();
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await page.mouse.up();
+  await expect(page.getByRole("alert").filter({ hasText: "Choose an EPUB file up to 25 MB." })).toBeVisible({ timeout: 3000 });
+  await expect(page.getByText("Unavailable for this reader.", { exact: false })).toBeVisible();
 });

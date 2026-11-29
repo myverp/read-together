@@ -241,7 +241,7 @@ test("homepage secondary actions have space and readable hover and focus states"
     await page.setViewportSize({width,height:900});
     const a=(await invite.boundingBox())!,b=(await another.boundingBox())!;
     expect(Math.abs(a.y-b.y)>10||b.x-a.x-a.width>=10).toBe(true);
-    await another.hover(); await expect(another).toHaveCSS("color","rgb(0, 79, 158)"); await expect(another).toHaveCSS("background-color","rgb(230, 239, 251)");
+    await another.hover(); await expect(another).toHaveCSS("color","rgb(44, 68, 49)"); await expect(another).toHaveCSS("background-color","rgb(231, 236, 223)");
     await invite.focus(); await expect(invite).toHaveCSS("outline-style","solid");
     await page.screenshot({path:testInfo.outputPath(`home-secondary-${width}.png`),fullPage:true});
   }
